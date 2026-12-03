@@ -159,9 +159,9 @@
     <section>
       <div class="sec-head"><span class="sec-idx">02</span><span class="sec-title">고정판관비 · 거래처별 상세</span>
         <span class="info-icon" data-info="%EA%B3%84%EC%A0%95%EA%B3%BC%EB%AA%A9%20%ED%96%89%EC%9D%84%20%ED%81%B4%EB%A6%AD%ED%95%98%EB%A9%B4%20%ED%8E%BC%EC%B9%98%EA%B8%B0%2F%EC%A0%91%EA%B8%B0%EA%B0%80%20%EB%8F%BC%EC%9A%94.%3Cbr%3E%EC%B9%B4%ED%85%8C%EA%B3%A0%EB%A6%AC%20%EC%B9%A9%EC%9D%84%20%EA%B3%A0%EB%A5%B4%EA%B1%B0%EB%82%98%20%EA%B2%80%EC%83%89%ED%95%98%EB%A9%B4%20%ED%95%B4%EB%8B%B9%20%ED%95%AD%EB%AA%A9%EB%A7%8C%20%EB%AA%A8%EC%95%84%EC%84%9C%20%EB%B3%B4%EC%97%AC%EB%93%9C%EB%A0%A4%EC%9A%94.%3Cbr%3E%EC%85%80%20%EC%9D%8C%EC%98%81%EC%9D%80%20%EC%A0%84%EC%9B%94%EB%8C%80%EB%B9%84%203%EB%A7%8C%EC%9B%90%EC%9D%84%20%EB%84%98%EA%B2%8C%20%EC%A6%9D%EA%B0%80%ED%95%9C%20%EB%8B%AC%EB%A7%8C%20%EC%A7%84%ED%95%98%EA%B2%8C%20%ED%91%9C%EC%8B%9C%EB%8F%BC%EC%9A%94.%200%EC%9B%90%EC%97%90%EC%84%9C%20%EB%B9%84%EC%9A%A9%EC%9D%B4%20%EC%83%88%EB%A1%9C%20%EC%83%9D%EA%B8%B0%EA%B1%B0%EB%82%98%2C%20%EB%B0%98%EB%8C%80%EB%A1%9C%200%EC%9B%90%EC%9D%B4%20%EB%90%9C%20%EB%8B%AC%EC%9D%80%20%EA%B8%88%EC%95%A1%EA%B3%BC%20%EC%83%81%EA%B4%80%EC%97%86%EC%9D%B4%20%ED%91%9C%EC%8B%9C%EB%8F%BC%EC%9A%94.%3Cbr%3E%3Cbr%3E%EC%A7%80%EA%B8%89%EC%9E%84%EC%B0%A8%EB%A3%8C%EB%8A%94%20%EC%97%B0%20%EC%9E%84%EB%8C%80%EB%A3%8C%EB%A5%BC%20%EB%A7%A4%EB%8B%AC%20%EC%9D%BC%ED%95%A0%EA%B3%84%EC%82%B0%ED%95%B4%EC%84%9C%20%EC%9D%B8%EC%8B%9D%ED%95%98%EB%8A%94%20%ED%8A%B9%EC%84%B1%EC%83%81%20%EA%B8%88%EC%95%A1%EC%9D%B4%20%EB%93%A4%EC%91%A5%EB%82%A0%EC%91%A5%ED%95%B4%EC%84%9C%2C%20%EC%9D%B4%20%ED%95%AD%EB%AA%A9%EC%9D%80%20%EC%9D%8C%EC%98%81%20%ED%91%9C%EC%8B%9C%EC%97%90%EC%84%9C%20%EC%A0%9C%EC%99%B8%ED%96%88%EC%96%B4%EC%9A%94.">i</span>
-        <span id="preSlot" style="margin-left:auto"></span>
-        <span class="unit-badge" style="margin-left:10px">단위: 원</span>
+        <span class="unit-badge">단위: 원</span>
       </div>
+      <div id="preSlot" style="margin:0 0 10px 2px"></div>
       <div class="entity-top">
         <div class="controls-card">
           <div class="controls" id="chipBox"></div>
@@ -564,10 +564,25 @@ function renderAll(){
     });
   }
 
+  // 차감 전 보기: 지원금 차감분을 해당 엔코위더스 항목 금액에 합산
+  function adjustedItems(ent, cat, gm){
+    const g = gm && gm[cat.name];
+    if(!g) return cat.items;
+    const isEW = it => (it.entity || '엔코위더스') === '엔코위더스';
+    const cands = cat.items.filter(isEW);
+    let target = null;
+    if(cat.name.startsWith('직원급여')) target = cands.find(it => it.name === '급여');
+    else if(cat.name === '광고선전비') target = cands.find(it => /Google Ads/i.test(it.name));
+    else if(cat.name === '지급수수료') target = cands.find(it => it.vendor === '우영회계법인');
+    if(!target) target = cands.slice().sort((a,b)=>b.vals.reduce((x,y)=>x+y,0)-a.vals.reduce((x,y)=>x+y,0))[0];
+    return cat.items.map(it => it===target ? {...it, vals: it.vals.map((v,i)=>v+g[i])} : it);
+  }
+
   function flattenItems(ent){
     const rows = [];
+    const gmF = (showPre && hasGrants(ent)) ? grantMap(ent) : null;
     ent.categories.forEach(cat => {
-      const visible = cat.items.filter(it => !isAllZero(it.vals)).map(it => ({ category: cat.name, name: it.name, vendor: it.vendor, entity: it.entity, vals: it.vals }));
+      const visible = adjustedItems(ent, cat, gmF).filter(it => !isAllZero(it.vals)).map(it => ({ category: cat.name, name: it.name, vendor: it.vendor, entity: it.entity, vals: it.vals }));
       rows.push(...mergeByVendor(visible));
     });
     return rows;
@@ -697,7 +712,7 @@ function renderAll(){
     if(activeCategory === '전체' && !searchTerm){
       let html = '';
       ent.categories.forEach(cat => {
-        const visibleItems = cat.items.filter(it => !isAllZero(it.vals));
+        const visibleItems = adjustedItems(ent, cat, gm).filter(it => !isAllZero(it.vals));
         if(visibleItems.length===0 && isAllZero(cat.total)) return;
         const collapsed = !!collapsedGroups[cat.name];
         const g0 = gm && gm[cat.name];
@@ -714,7 +729,6 @@ function renderAll(){
           ${gcells}
           <td class="total-col">${fmt(sh0.reduce((a,b)=>a+b,0))}</td>
           <td class="summary-col ${gmomClass}"><span class="amt">${gmom>0?'+':''}${fmt(gmom)}</span><span class="pct">${garrow} ${Math.abs(gpct).toFixed(0)}%</span></td></tr>`;
-        if(g && !collapsed) html += gRow('지원금 차감분 (아래 거래처 금액은 차감 후)', g);
         let items = mergeByVendor(visibleItems.map(it => ({ category: cat.name, name: it.name, vendor: it.vendor, entity: it.entity, vals: it.vals })));
         if(sortState.userSet){
           items = sortRows(items);
@@ -723,7 +737,7 @@ function renderAll(){
         }
         items.forEach(r => { html += rowHtml(r, 14).replace('class="item-row"', `class="item-row${collapsed?' collapsed':''}"`); });
       });
-      if(gm && gm.__etc) html += gRow('기타 계정 지원금 차감분 (위 계정 외)', gm.__etc);
+      if(gm && gm.__etc) html += gRow('기타 (차감 전 반영분)', gm.__etc);
       body.innerHTML = html;
       body.querySelectorAll('tr.group-row').forEach(tr => {
         tr.onclick = () => {
