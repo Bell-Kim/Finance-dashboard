@@ -27,6 +27,11 @@
   .status{ text-align:right; }
   .status .badge{ font-family:Verdana, sans-serif; font-size:11px; color:var(--amber); border:1px solid rgba(184,121,10,.35); background:var(--amber-dim); padding:4px 10px; border-radius:3px; letter-spacing:.06em; cursor:pointer;}
   .status .ts{ font-size:11px; color:var(--dim); margin-top:6px; font-family:Verdana, sans-serif;}
+  #viewTabs{ display:flex; align-items:center; }
+  .year-tabs{ margin-left:auto; display:inline-flex; align-items:center; gap:4px;}
+  .year-tabs .yl{ font-size:11px; color:var(--dim); margin-right:4px;}
+  .year-tabs button{ font-family:Verdana,sans-serif; font-size:12px; padding:5px 12px; border:1px solid var(--hair); background:var(--panel); color:var(--dim); cursor:pointer;}
+  .year-tabs button.active{ background:#FBF3E2; border-color:var(--amber); color:var(--amber); font-weight:700;}
   .pre-toggle{ display:inline-flex; align-items:center; gap:4px;}
   .pre-toggle .pt-lbl{ font-size:11px; color:var(--dim); margin-right:2px;}
   .pre-toggle button{ font-family:Verdana,sans-serif; font-size:11px; padding:5px 10px; border:1px solid var(--hair); background:var(--panel); color:var(--dim); cursor:pointer;}
@@ -204,6 +209,13 @@
 <script>
 let SHEET_ID = localStorage.getItem('enkor_sheet_id_v2') || '';
 let DATA = null;
+// -------- 연도별 시트 설정 (2026은 상단 '데이터 연결 설정'의 시트 ID 사용) --------
+const YEARS = {
+  '2026': { id: null,  sub: { bs:'BS_Enkoplex',  opex:'고정판관비_enkoplex',  patchJan:true  } },
+  '2025': { id: '1isV2MTfH1uVWVEwMJnVhw_sX9mZYQZ7Ow5P-KyQZw3U', sub: { bs:'BS_Enkorstay', opex:'고정판관비_Enkorstay', patchJan:false } }
+};
+let currentYear = '2026';
+try{ const y = localStorage.getItem('enkor_year'); if(y && YEARS[y]) currentYear = y; }catch(e){}
 let charts = {};
 let currentView = 'combined';
 let sortState = { key:'mom', dir:'desc', userSet:false };
@@ -211,16 +223,28 @@ let activeCategory = '전체';
 let searchTerm = '';
 let collapsedGroups = {};
 
-function gvizUrl(id, sheetName){
-  return `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheetName)}`;
+function gvizUrl(id, sheetName, range){
+  // range 지정 시 헤더 행을 제외하고 읽어 '문자 섞인 열의 숫자가 빈칸으로 오는' gviz 문제를 피함
+  return `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheetName)}` + (range ? `&range=${range}&headers=0` : '');
 }
-async function fetchTab(id, sheetName){
-  const res = await fetch(gvizUrl(id, sheetName));
+async function fetchTab(id, sheetName, range){
+  const res = await fetch(gvizUrl(id, sheetName, range));
   if(!res.ok) throw new Error('SHEET_FETCH_FAILED:' + sheetName);
   const text = await res.text();
   const start = text.indexOf('{'); const end = text.lastIndexOf('}');
   const json = JSON.parse(text.substring(start, end+1));
   return json.table.rows.map(r => (r.c||[]).map(c => c ? c.v : null));
+}
+// 고정판관비 탭: 아래쪽 '계정별원장 rawdata' 영역의 텍스트 때문에 위쪽 숫자가 빈칸으로 오는 gviz 문제를 피하려고,
+// 먼저 rawdata 시작 행을 찾고 그 위쪽 요약 구간만 다시 읽는다.
+async function fetchOpexTab(id, name){
+  const all = await fetchTab(id, name);
+  let end = all.findIndex(r => ['계정별원장 rawdata','해당월'].includes(String(r[1]||'').trim()));
+  if(end < 5) return all;
+  try{
+    const rows = await fetchTab(id, name, 'A3:AA' + end);
+    return rows.length ? rows : all;
+  }catch(e){ return all; }
 }
 const trim = v => (v===null||v===undefined) ? '' : String(v).trim();
 const num = v => (typeof v === 'number') ? v : (parseFloat(String(v||'0').replace(/,/g,'')) || 0);
@@ -277,6 +301,7 @@ function parseOpex(rows, numMonths){
   for(const row of rows){
     const b = trim(row[1]), c = trim(row[2]);
     if(b === '계정별원장 rawdata' || b === '해당월') break;
+    if(b === '계정과목') continue;
     if(b){
       const name = b.startsWith('사회보험료') ? '사회보험료' : b;
       cur = { name, total: row.slice(5,5+numMonths).map(num), items: [] };
@@ -364,11 +389,12 @@ function parseBSCapital(rows, numMonths){
   };
 }
 
-async function loadData(id){
+async function loadData(id, yr){
+  const YC = YEARS[yr || '2026'];
   const [plRows, ewRows, epRows, bsEwRows, bsEpRows, preRows, plEwRows] = await Promise.all([
     fetchTab(id, 'PL_통합'),
-    fetchTab(id, '고정판관비_Enkorwithus'), fetchTab(id, '고정판관비_enkoplex'),
-    fetchTab(id, 'BS_Enkorwithus'), fetchTab(id, 'BS_Enkoplex'),
+    fetchOpexTab(id, '고정판관비_Enkorwithus'), fetchOpexTab(id, YC.sub.opex),
+    fetchTab(id, 'BS_Enkorwithus'), fetchTab(id, YC.sub.bs),
     fetchTab(id, 'PL_Enkorwithus(국고보조금 제거)').catch(() => null),
     fetchTab(id, 'PL_Enkorwithus').catch(() => null)
   ]);
@@ -381,12 +407,13 @@ async function loadData(id){
   ewPL.preOk = !!ewPre;
   const ewGrants = parseGrantsByAcct(preRows, plEwRows, numMonths);
   const ewCats = parseOpex(ewRows, numMonths);
-  const epCats = parseOpex(patchEnkoplexJan(epRows), numMonths);
+  const epCats = parseOpex(epRows, numMonths);
   const ewCash = parseBSCash(bsEwRows, numMonths);
   const epCash = parseBSCash(bsEpRows, numMonths);
   const ewCap = parseBSCapital(bsEwRows, numMonths);
   const epCap = parseBSCapital(bsEpRows, numMonths);
   return {
+    year: yr || '2026',
     months: Array.from({length:numMonths}, (_,i) => (i+1)+'월'),
     entities: {
       enkorwithus: { grants: ewGrants, label:'엔코위더스', categories: ewCats, cash: ewCash, pl: ewPL, capital: ewCap },
@@ -407,6 +434,7 @@ function renderAll(){
 
   const PALETTE = ['#B8790A','#1E8F6F','#3D6A94','#D6483F','#8A5FB0','#6B7480','#A67C1E','#2E86AB'];
 
+  let showPre = false;
   const viewTabs = document.getElementById('viewTabs');
   viewTabs.innerHTML = '';
   const entClass = { enkorwithus:'ew', enkoplex:'ep', combined:'' };
@@ -422,6 +450,15 @@ function renderAll(){
     };
     viewTabs.appendChild(btn);
   });
+  const yb = document.createElement('div'); yb.className = 'year-tabs';
+  yb.innerHTML = '<span class="yl">연도</span>' + Object.keys(YEARS).sort().reverse().map(y => '<button data-y="'+y+'" class="'+(y===currentYear?'active':'')+'">'+y+'</button>').join('');
+  yb.querySelectorAll('button').forEach(b => b.onclick = () => {
+    if(b.dataset.y === currentYear) return;
+    currentYear = b.dataset.y; try{ localStorage.setItem('enkor_year', currentYear); }catch(e){}
+    activeCategory='전체'; searchTerm=''; collapsedGroups={}; showPre=false;
+    connect(SHEET_ID, true);
+  });
+  viewTabs.appendChild(yb);
 
   function entityImpairPct(entKey){
     const e = DATA.entities[entKey];
@@ -572,13 +609,16 @@ function renderAll(){
     const g = gm && gm[cat.name];
     if(!g) return cat.items;
     const isEW = it => (it.entity || '엔코위더스') === '엔코위더스';
-    const cands = cat.items.filter(isEW);
+    const baseItems = cat.items.some(isGrantItem) ? cat.items.filter(it => !isGrantItem(it)) : cat.items;
+    const cands = baseItems.filter(isEW);
     let target = null;
     if(cat.name.startsWith('직원급여')) target = cands.find(it => it.name === '급여');
     else if(cat.name === '광고선전비') target = cands.find(it => /Google Ads/i.test(it.name));
     else if(cat.name === '지급수수료') target = cands.find(it => it.vendor === '우영회계법인');
     if(!target) target = cands.slice().sort((a,b)=>b.vals.reduce((x,y)=>x+y,0)-a.vals.reduce((x,y)=>x+y,0))[0];
-    return cat.items.map(it => it===target ? {...it, vals: it.vals.map((v,i)=>v+g[i]), gAdd: g} : it);
+    // 지원금이 음수 항목으로 따로 들어 있던 경우: 그 항목을 빼면 이미 차감 전 금액이므로 더하지 않고 표시만 함
+    const dropped = baseItems.length !== cat.items.length;
+    return baseItems.map(it => it===target ? {...it, vals: dropped ? it.vals : it.vals.map((v,i)=>v+g[i]), gAdd: g} : it);
   }
 
   function flattenItems(ent){
@@ -591,7 +631,6 @@ function renderAll(){
     return rows;
   }
 
-  let showPre = false;
   function grantMap(ent){
     // 카테고리명 -> 지원금 차감분 배열, '__etc' -> 어느 카테고리에도 안 맞는 계정
     const out = {}; const n = DATA.months.length;
@@ -600,9 +639,15 @@ function renderAll(){
       const key = cat ? cat.name : '__etc';
       out[key] = out[key] ? sumArr(out[key], ent.grants[acct]) : [...ent.grants[acct]];
     });
+    // 항목에 '○○ 지원금'(음수)이 직접 들어 있는 카테고리는 그 합계를 우선 사용 (예: 2025년 직원급여)
+    ent.categories.forEach(cat => {
+      const gi = cat.items.filter(isGrantItem);
+      if(gi.length){ out[cat.name] = Array.from({length:n}, (_,i) => -gi.reduce((a,it)=>a+(it.vals[i]||0),0)); }
+    });
     return out;
   }
-  const hasGrants = ent => Object.keys(ent.grants||{}).length > 0;
+  const isGrantItem = it => /지원금/.test(it.name) && it.vals.every(v=>v<=0) && it.vals.some(v=>v<0);
+  const hasGrants = ent => Object.keys(grantMap(ent)).length > 0;
 
   function renderView(){
     const ent = DATA.entities[currentView];
@@ -766,7 +811,7 @@ async function connect(id, silent){
   const errBox = document.getElementById('errBox');
   errBox.style.display='none';
   try{
-    DATA = await loadData(id);
+    DATA = await loadData(currentYear==='2026' ? id : YEARS[currentYear].id, currentYear);
     localStorage.setItem('enkor_sheet_id_v2', id);
     document.getElementById('overlay').style.display='none';
     document.getElementById('content').style.display='block';
