@@ -31,6 +31,8 @@
   .pre-toggle .pt-lbl{ font-size:11px; color:var(--dim); margin-right:2px;}
   .pre-toggle button{ font-family:Verdana,sans-serif; font-size:11px; padding:5px 10px; border:1px solid var(--hair); background:var(--panel); color:var(--dim); cursor:pointer;}
   .pre-toggle button.active{ background:#FBF3E2; border-color:var(--amber); color:var(--amber); font-weight:700;}
+  .pre-toggle .pt-note{ font-size:11px; color:var(--dim); margin-left:10px;}
+  .gmark{ color:var(--amber); font-size:11px; margin-right:5px; cursor:help; vertical-align:middle;}
   .grant-row td{ color:var(--dim); font-style:italic; font-size:11.5px; background:#FAFAF7;}
   .kpis{ display:grid; grid-template-columns:repeat(6,1fr); gap:1px; background:var(--hair); border:1px solid var(--hair); margin-bottom:34px;}
   .kpi{ background:var(--panel); padding:18px 20px; position:relative; overflow:hidden;}
@@ -551,8 +553,9 @@ function renderAll(){
         const g = map[key];
         if(!g.names.includes(it.name)) g.names.push(it.name);
         it.vals.forEach((v,i)=> g.vals[i]+=v);
+        if(it.gAdd) g.gAdd = g.gAdd ? g.gAdd.map((x,i)=>x+it.gAdd[i]) : [...it.gAdd];
       } else {
-        const g = { names:[it.name], vendor: it.vendor, entity: it.entity, category: it.category, vals:[...it.vals] };
+        const g = { names:[it.name], vendor: it.vendor, entity: it.entity, category: it.category, vals:[...it.vals], gAdd: it.gAdd ? [...it.gAdd] : null };
         groups.push(g);
         if(key) map[key] = g;
       }
@@ -560,7 +563,7 @@ function renderAll(){
     return groups.map(g => {
       const mom = g.vals[g.vals.length-1]-g.vals[g.vals.length-2];
       const pct = g.vals[g.vals.length-2] ? (mom/g.vals[g.vals.length-2]*100) : (g.vals[g.vals.length-1]?100:0);
-      return { category:g.category, name: g.names.join(' · '), vendor:g.vendor, entity:g.entity, vals:g.vals, mom, pct };
+      return { category:g.category, name: g.names.join(' · '), vendor:g.vendor, entity:g.entity, vals:g.vals, gAdd:g.gAdd, mom, pct };
     });
   }
 
@@ -575,14 +578,14 @@ function renderAll(){
     else if(cat.name === '광고선전비') target = cands.find(it => /Google Ads/i.test(it.name));
     else if(cat.name === '지급수수료') target = cands.find(it => it.vendor === '우영회계법인');
     if(!target) target = cands.slice().sort((a,b)=>b.vals.reduce((x,y)=>x+y,0)-a.vals.reduce((x,y)=>x+y,0))[0];
-    return cat.items.map(it => it===target ? {...it, vals: it.vals.map((v,i)=>v+g[i])} : it);
+    return cat.items.map(it => it===target ? {...it, vals: it.vals.map((v,i)=>v+g[i]), gAdd: g} : it);
   }
 
   function flattenItems(ent){
     const rows = [];
     const gmF = (showPre && hasGrants(ent)) ? grantMap(ent) : null;
     ent.categories.forEach(cat => {
-      const visible = adjustedItems(ent, cat, gmF).filter(it => !isAllZero(it.vals)).map(it => ({ category: cat.name, name: it.name, vendor: it.vendor, entity: it.entity, vals: it.vals }));
+      const visible = adjustedItems(ent, cat, gmF).filter(it => !isAllZero(it.vals)).map(it => ({ category: cat.name, name: it.name, vendor: it.vendor, entity: it.entity, vals: it.vals, gAdd: it.gAdd }));
       rows.push(...mergeByVendor(visible));
     });
     return rows;
@@ -648,7 +651,8 @@ function renderAll(){
       const tg = document.createElement('div'); tg.className = 'pre-toggle';
       tg.innerHTML = '<span class="pt-lbl">지원금</span>' +
         '<button data-v="0" class="'+(!showPre?'active':'')+'">차감 후</button>' +
-        '<button data-v="1" class="'+(showPre?'active':'')+'">차감 전</button>';
+        '<button data-v="1" class="'+(showPre?'active':'')+'">차감 전</button>' +
+        (showPre ? '<span class="pt-note"><span class="gmark">●</span> 지원금이 차감된 달 (마우스를 올리면 금액 표시)</span>' : '');
       tg.querySelectorAll('button').forEach(b => b.onclick = () => { showPre = b.dataset.v==='1'; renderView(); });
       const slot = document.getElementById('preSlot'); slot.innerHTML=''; slot.appendChild(tg);
     } else { showPre = false; document.getElementById('preSlot').innerHTML=''; }
@@ -687,9 +691,10 @@ function renderAll(){
     });
     return rows;
   }
+  const gMark = (add) => add ? `<span class="gmark" title="지원금 ${fmt(add)}원 차감 전 금액 포함">●</span>` : '';
   function rowHtml(r, indent){
     const skip = r.category === '지급임차료';
-    const monthCells = r.vals.map((v,i) => `<td style="background:${bgTint(r.vals,i,skip)}">${fmt(v)}</td>`).join('');
+    const monthCells = r.vals.map((v,i) => `<td style="background:${bgTint(r.vals,i,skip)}">${r.gAdd&&r.gAdd[i]?gMark(r.gAdd[i]):''}${fmt(v)}</td>`).join('');
     const momClass = r.mom>0 ? 'mom-up' : (r.mom<0 ? 'mom-down':'');
     const arrow = r.mom>0 ? '▲' : (r.mom<0 ? '▼' : '–');
     const entTag = r.entity ? `<span class="ent-tag ${r.entity==='엔코위더스'?'ew':'ep'}">${r.entity==='엔코위더스'?'EW':'EP'}</span>` : '';
@@ -721,7 +726,7 @@ function renderAll(){
         const gpct = sh0[sh0.length-2] ? (gmom/sh0[sh0.length-2]*100) : 0;
         const g = gm && gm[cat.name];
         const shown = g ? cat.total.map((v,i)=>v+g[i]) : cat.total;
-        const gcells = shown.map((v) => `<td>${fmt(v)}</td>`).join('');
+        const gcells = shown.map((v,i) => `<td>${g&&g[i]?gMark(g[i]):''}${fmt(v)}</td>`).join('');
         const gmomClass = gmom>0 ? 'mom-up' : (gmom<0 ? 'mom-down':'');
         const garrow = gmom>0 ? '▲' : (gmom<0 ? '▼' : '–');
         html += `<tr class="group-row" data-cat="${cat.name}">
@@ -729,7 +734,7 @@ function renderAll(){
           ${gcells}
           <td class="total-col">${fmt(sh0.reduce((a,b)=>a+b,0))}</td>
           <td class="summary-col ${gmomClass}"><span class="amt">${gmom>0?'+':''}${fmt(gmom)}</span><span class="pct">${garrow} ${Math.abs(gpct).toFixed(0)}%</span></td></tr>`;
-        let items = mergeByVendor(visibleItems.map(it => ({ category: cat.name, name: it.name, vendor: it.vendor, entity: it.entity, vals: it.vals })));
+        let items = mergeByVendor(visibleItems.map(it => ({ category: cat.name, name: it.name, vendor: it.vendor, entity: it.entity, vals: it.vals, gAdd: it.gAdd })));
         if(sortState.userSet){
           items = sortRows(items);
         } else {
