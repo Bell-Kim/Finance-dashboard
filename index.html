@@ -27,6 +27,11 @@
   .status{ text-align:right; }
   .status .badge{ font-family:Verdana, sans-serif; font-size:11px; color:var(--amber); border:1px solid rgba(184,121,10,.35); background:var(--amber-dim); padding:4px 10px; border-radius:3px; letter-spacing:.06em; cursor:pointer;}
   .status .ts{ font-size:11px; color:var(--dim); margin-top:6px; font-family:Verdana, sans-serif;}
+  .pre-toggle{ display:inline-flex; align-items:center; gap:4px; margin-left:10px;}
+  .pre-toggle .pt-lbl{ font-size:11px; color:var(--dim); margin-right:2px;}
+  .pre-toggle button{ font-family:Verdana,sans-serif; font-size:11px; padding:5px 10px; border:1px solid var(--hair); background:var(--panel); color:var(--dim); cursor:pointer;}
+  .pre-toggle button.active{ background:#FBF3E2; border-color:var(--amber); color:var(--amber); font-weight:700;}
+  .grant-row td{ color:var(--dim); font-style:italic; font-size:11.5px; background:#FAFAF7;}
   .kpis{ display:grid; grid-template-columns:repeat(6,1fr); gap:1px; background:var(--hair); border:1px solid var(--hair); margin-bottom:34px;}
   .kpi{ background:var(--panel); padding:18px 20px; position:relative; overflow:hidden;}
   .kpi::before{ content:""; position:absolute; top:0; left:0; right:0; height:2px; background:var(--amber); opacity:.7;}
@@ -312,6 +317,30 @@ function parseSgaPreGrant(rows, numMonths){
   return Array.from({length:numMonths}, (_,m) => num(r[5+m]));
 }
 
+// 계정별 지원금 차감분 = (국고보조금 제거 탭) − (PL_Enkorwithus 탭), 판관비 구간의 각 계정
+function acctRows(rows){
+  const out = {}; let on = false;
+  for(const r of rows){
+    const strs = r.slice(0,3).map(trim).filter(Boolean);
+    if(!strs.length) continue;
+    const lab = strs[strs.length-1];
+    if(strs.some(x => x === 'Ⅳ. 판매비와 관리비')){ on = true; continue; }
+    if(strs.some(x => x === 'Ⅴ. 영업이익')) break;
+    if(on) out[lab.replace('(비용)','').trim()] = r;
+  }
+  return out;
+}
+function parseGrantsByAcct(preRows, plRowsEw, numMonths){
+  if(!preRows || !plRowsEw) return {};
+  const a = acctRows(preRows), b = acctRows(plRowsEw), g = {};
+  Object.keys(a).forEach(k => {
+    if(!b[k]) return;
+    const arr = Array.from({length:numMonths}, (_,m) => Math.round(num(a[k][5+m]) - num(b[k][5+m])));
+    if(arr.some(v=>v!==0)) g[k] = arr;
+  });
+  return g;
+}
+
 // -------- Parse BS sheet cash position: 보통예금만 (지금 당장 쓸 수 있는 실제 가용잔액, 정기예·적금 제외) --------
 function parseBSCash(rows, numMonths){
   const monthIdx = Array.from({length:numMonths}, (_,m) => 3 + m); // colD(idx3)=01월 ...
@@ -333,11 +362,12 @@ function parseBSCapital(rows, numMonths){
 }
 
 async function loadData(id){
-  const [plRows, ewRows, epRows, bsEwRows, bsEpRows, preRows] = await Promise.all([
+  const [plRows, ewRows, epRows, bsEwRows, bsEpRows, preRows, plEwRows] = await Promise.all([
     fetchTab(id, 'PL_통합'),
     fetchTab(id, '고정판관비_Enkorwithus'), fetchTab(id, '고정판관비_enkoplex'),
     fetchTab(id, 'BS_Enkorwithus'), fetchTab(id, 'BS_Enkoplex'),
-    fetchTab(id, 'PL_Enkorwithus(국고보조금 제거)').catch(() => null)
+    fetchTab(id, 'PL_Enkorwithus(국고보조금 제거)').catch(() => null),
+    fetchTab(id, 'PL_Enkorwithus').catch(() => null)
   ]);
   const numMonths = detectNumMonths(plRows);
   const ewPL = parsePL(plRows, 0, numMonths);
@@ -346,6 +376,7 @@ async function loadData(id){
   ewPL.sgaPre = ewPre || ewPL.sga;       // 탭을 못 읽으면 차감 후 금액으로 대체
   epPL.sgaPre = epPL.sga;                 // 엔코플렉스는 지원금 차감 없음
   ewPL.preOk = !!ewPre;
+  const ewGrants = parseGrantsByAcct(preRows, plEwRows, numMonths);
   const ewCats = parseOpex(ewRows, numMonths);
   const epCats = parseOpex(patchEnkoplexJan(epRows), numMonths);
   const ewCash = parseBSCash(bsEwRows, numMonths);
@@ -355,9 +386,9 @@ async function loadData(id){
   return {
     months: Array.from({length:numMonths}, (_,i) => (i+1)+'월'),
     entities: {
-      enkorwithus: { label:'엔코위더스', categories: ewCats, cash: ewCash, pl: ewPL, capital: ewCap },
-      enkoplex: { label:'엔코플렉스', categories: epCats, cash: epCash, pl: epPL, capital: epCap },
-      combined: { label:'연결기준', categories: mergeCategories(ewCats, '엔코위더스', epCats, '엔코플렉스', numMonths), cash: sumArr(ewCash, epCash), pl: mergePL(ewPL, epPL),
+      enkorwithus: { grants: ewGrants, label:'엔코위더스', categories: ewCats, cash: ewCash, pl: ewPL, capital: ewCap },
+      enkoplex: { grants: {}, label:'엔코플렉스', categories: epCats, cash: epCash, pl: epPL, capital: epCap },
+      combined: { grants: ewGrants, label:'연결기준', categories: mergeCategories(ewCats, '엔코위더스', epCats, '엔코플렉스', numMonths), cash: sumArr(ewCash, epCash), pl: mergePL(ewPL, epPL),
         capital: { capital: sumArr(ewCap.capital, epCap.capital), equity: sumArr(ewCap.equity, epCap.equity) } },
     }
   };
@@ -541,6 +572,19 @@ function renderAll(){
     return rows;
   }
 
+  let showPre = false;
+  function grantMap(ent){
+    // 카테고리명 -> 지원금 차감분 배열, '__etc' -> 어느 카테고리에도 안 맞는 계정
+    const out = {}; const n = DATA.months.length;
+    Object.keys(ent.grants||{}).forEach(acct => {
+      const cat = ent.categories.find(c => c.name===acct || c.name.startsWith(acct+' '));
+      const key = cat ? cat.name : '__etc';
+      out[key] = out[key] ? sumArr(out[key], ent.grants[acct]) : [...ent.grants[acct]];
+    });
+    return out;
+  }
+  const hasGrants = ent => Object.keys(ent.grants||{}).length > 0;
+
   function renderView(){
     const ent = DATA.entities[currentView];
     renderAlertBanner(ent, currentView);
@@ -549,7 +593,8 @@ function renderAll(){
     document.getElementById('donutTitle').textContent = '비중 — ' + ent.label;
     const activeCats = ent.categories.filter(cat => !(isAllZero(cat.total) && cat.items.every(it=>isAllZero(it.vals))));
     const labels = activeCats.map(c=>c.name);
-    const vals = activeCats.map(c=>last(c.total));
+    const gm0 = (showPre && hasGrants(ent)) ? grantMap(ent) : {};
+    const vals = activeCats.map(c=>last(c.total) + (gm0[c.name] ? last(gm0[c.name]) : 0));
     if(charts.donut) charts.donut.destroy();
     charts.donut = new Chart(document.getElementById('chartDonut'), {
       type:'doughnut', data:{ labels, datasets:[{ data: vals, backgroundColor: PALETTE, borderColor:'#FFFFFF', borderWidth:2 }]},
@@ -583,6 +628,14 @@ function renderAll(){
     search.className = 'search'; search.placeholder = '거래처 / 항목 검색'; search.value = searchTerm;
     search.oninput = (e)=>{ searchTerm = e.target.value; renderTable(); };
     chipBox.appendChild(search);
+    if(hasGrants(ent)){
+      const tg = document.createElement('div'); tg.className = 'pre-toggle';
+      tg.innerHTML = '<span class="pt-lbl">지원금</span>' +
+        '<button data-v="0" class="'+(!showPre?'active':'')+'">차감 후</button>' +
+        '<button data-v="1" class="'+(showPre?'active':'')+'">차감 전</button>';
+      tg.querySelectorAll('button').forEach(b => b.onclick = () => { showPre = b.dataset.v==='1'; renderView(); });
+      chipBox.appendChild(tg);
+    } else { showPre = false; }
     renderTableHead(); renderTable();
   }
   function renderTableHead(){
@@ -634,22 +687,33 @@ function renderAll(){
     const ent = DATA.entities[currentView];
     const body = document.getElementById('tableBody');
 
+    const gm = (showPre && hasGrants(ent)) ? grantMap(ent) : null;
+    const gRow = (label, arr) => {
+      const tot = arr.reduce((a,b)=>a+b,0);
+      return `<tr class="item-row grant-row"><td class="vendor" style="padding-left:14px" colspan="2">↳ ${label}</td>` +
+        arr.map(v=>`<td>${v?fmt(v):'0'}</td>`).join('') + `<td class="total-col">${fmt(tot)}</td><td class="summary-col"></td></tr>`;
+    };
     if(activeCategory === '전체' && !searchTerm){
       let html = '';
       ent.categories.forEach(cat => {
         const visibleItems = cat.items.filter(it => !isAllZero(it.vals));
         if(visibleItems.length===0 && isAllZero(cat.total)) return;
         const collapsed = !!collapsedGroups[cat.name];
-        const gmom = last(cat.total) - cat.total[cat.total.length-2];
-        const gpct = cat.total[cat.total.length-2] ? (gmom/cat.total[cat.total.length-2]*100) : 0;
-        const gcells = cat.total.map((v) => `<td>${fmt(v)}</td>`).join('');
+        const g0 = gm && gm[cat.name];
+        const sh0 = g0 ? cat.total.map((v,i)=>v+g0[i]) : cat.total;
+        const gmom = last(sh0) - sh0[sh0.length-2];
+        const gpct = sh0[sh0.length-2] ? (gmom/sh0[sh0.length-2]*100) : 0;
+        const g = gm && gm[cat.name];
+        const shown = g ? cat.total.map((v,i)=>v+g[i]) : cat.total;
+        const gcells = shown.map((v) => `<td>${fmt(v)}</td>`).join('');
         const gmomClass = gmom>0 ? 'mom-up' : (gmom<0 ? 'mom-down':'');
         const garrow = gmom>0 ? '▲' : (gmom<0 ? '▼' : '–');
         html += `<tr class="group-row" data-cat="${cat.name}">
           <td class="cat-name-cell" colspan="2"><span class="chev">${collapsed?'▸':'▾'}</span>${cat.name}</td>
           ${gcells}
-          <td class="total-col">${fmt(cat.total.reduce((a,b)=>a+b,0))}</td>
+          <td class="total-col">${fmt(sh0.reduce((a,b)=>a+b,0))}</td>
           <td class="summary-col ${gmomClass}"><span class="amt">${gmom>0?'+':''}${fmt(gmom)}</span><span class="pct">${garrow} ${Math.abs(gpct).toFixed(0)}%</span></td></tr>`;
+        if(g && !collapsed) html += gRow('지원금 차감분 (아래 거래처 금액은 차감 후)', g);
         let items = mergeByVendor(visibleItems.map(it => ({ category: cat.name, name: it.name, vendor: it.vendor, entity: it.entity, vals: it.vals })));
         if(sortState.userSet){
           items = sortRows(items);
@@ -658,6 +722,7 @@ function renderAll(){
         }
         items.forEach(r => { html += rowHtml(r, 14).replace('class="item-row"', `class="item-row${collapsed?' collapsed':''}"`); });
       });
+      if(gm && gm.__etc) html += gRow('기타 계정 지원금 차감분 (위 계정 외)', gm.__etc);
       body.innerHTML = html;
       body.querySelectorAll('tr.group-row').forEach(tr => {
         tr.onclick = () => {
