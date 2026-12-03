@@ -27,7 +27,7 @@
   .status{ text-align:right; }
   .status .badge{ font-family:Verdana, sans-serif; font-size:11px; color:var(--amber); border:1px solid rgba(184,121,10,.35); background:var(--amber-dim); padding:4px 10px; border-radius:3px; letter-spacing:.06em; cursor:pointer;}
   .status .ts{ font-size:11px; color:var(--dim); margin-top:6px; font-family:Verdana, sans-serif;}
-  .pre-toggle{ display:inline-flex; align-items:center; gap:4px; margin-left:10px;}
+  .pre-toggle{ display:inline-flex; align-items:center; gap:4px;}
   .pre-toggle .pt-lbl{ font-size:11px; color:var(--dim); margin-right:2px;}
   .pre-toggle button{ font-family:Verdana,sans-serif; font-size:11px; padding:5px 10px; border:1px solid var(--hair); background:var(--panel); color:var(--dim); cursor:pointer;}
   .pre-toggle button.active{ background:#FBF3E2; border-color:var(--amber); color:var(--amber); font-weight:700;}
@@ -159,7 +159,8 @@
     <section>
       <div class="sec-head"><span class="sec-idx">02</span><span class="sec-title">고정판관비 · 거래처별 상세</span>
         <span class="info-icon" data-info="%EA%B3%84%EC%A0%95%EA%B3%BC%EB%AA%A9%20%ED%96%89%EC%9D%84%20%ED%81%B4%EB%A6%AD%ED%95%98%EB%A9%B4%20%ED%8E%BC%EC%B9%98%EA%B8%B0%2F%EC%A0%91%EA%B8%B0%EA%B0%80%20%EB%8F%BC%EC%9A%94.%3Cbr%3E%EC%B9%B4%ED%85%8C%EA%B3%A0%EB%A6%AC%20%EC%B9%A9%EC%9D%84%20%EA%B3%A0%EB%A5%B4%EA%B1%B0%EB%82%98%20%EA%B2%80%EC%83%89%ED%95%98%EB%A9%B4%20%ED%95%B4%EB%8B%B9%20%ED%95%AD%EB%AA%A9%EB%A7%8C%20%EB%AA%A8%EC%95%84%EC%84%9C%20%EB%B3%B4%EC%97%AC%EB%93%9C%EB%A0%A4%EC%9A%94.%3Cbr%3E%EC%85%80%20%EC%9D%8C%EC%98%81%EC%9D%80%20%EC%A0%84%EC%9B%94%EB%8C%80%EB%B9%84%203%EB%A7%8C%EC%9B%90%EC%9D%84%20%EB%84%98%EA%B2%8C%20%EC%A6%9D%EA%B0%80%ED%95%9C%20%EB%8B%AC%EB%A7%8C%20%EC%A7%84%ED%95%98%EA%B2%8C%20%ED%91%9C%EC%8B%9C%EB%8F%BC%EC%9A%94.%200%EC%9B%90%EC%97%90%EC%84%9C%20%EB%B9%84%EC%9A%A9%EC%9D%B4%20%EC%83%88%EB%A1%9C%20%EC%83%9D%EA%B8%B0%EA%B1%B0%EB%82%98%2C%20%EB%B0%98%EB%8C%80%EB%A1%9C%200%EC%9B%90%EC%9D%B4%20%EB%90%9C%20%EB%8B%AC%EC%9D%80%20%EA%B8%88%EC%95%A1%EA%B3%BC%20%EC%83%81%EA%B4%80%EC%97%86%EC%9D%B4%20%ED%91%9C%EC%8B%9C%EB%8F%BC%EC%9A%94.%3Cbr%3E%3Cbr%3E%EC%A7%80%EA%B8%89%EC%9E%84%EC%B0%A8%EB%A3%8C%EB%8A%94%20%EC%97%B0%20%EC%9E%84%EB%8C%80%EB%A3%8C%EB%A5%BC%20%EB%A7%A4%EB%8B%AC%20%EC%9D%BC%ED%95%A0%EA%B3%84%EC%82%B0%ED%95%B4%EC%84%9C%20%EC%9D%B8%EC%8B%9D%ED%95%98%EB%8A%94%20%ED%8A%B9%EC%84%B1%EC%83%81%20%EA%B8%88%EC%95%A1%EC%9D%B4%20%EB%93%A4%EC%91%A5%EB%82%A0%EC%91%A5%ED%95%B4%EC%84%9C%2C%20%EC%9D%B4%20%ED%95%AD%EB%AA%A9%EC%9D%80%20%EC%9D%8C%EC%98%81%20%ED%91%9C%EC%8B%9C%EC%97%90%EC%84%9C%20%EC%A0%9C%EC%99%B8%ED%96%88%EC%96%B4%EC%9A%94.">i</span>
-        <span class="unit-badge">단위: 원</span>
+        <span id="preSlot" style="margin-left:auto"></span>
+        <span class="unit-badge" style="margin-left:10px">단위: 원</span>
       </div>
       <div class="entity-top">
         <div class="controls-card">
@@ -634,8 +635,8 @@ function renderAll(){
         '<button data-v="0" class="'+(!showPre?'active':'')+'">차감 후</button>' +
         '<button data-v="1" class="'+(showPre?'active':'')+'">차감 전</button>';
       tg.querySelectorAll('button').forEach(b => b.onclick = () => { showPre = b.dataset.v==='1'; renderView(); });
-      chipBox.appendChild(tg);
-    } else { showPre = false; }
+      const slot = document.getElementById('preSlot'); slot.innerHTML=''; slot.appendChild(tg);
+    } else { showPre = false; document.getElementById('preSlot').innerHTML=''; }
     renderTableHead(); renderTable();
   }
   function renderTableHead(){
@@ -772,6 +773,23 @@ document.getElementById('closeModal').onclick = () => { document.getElementById(
 if(SHEET_ID){ document.getElementById('sheetIdInput').value = SHEET_ID; connect(SHEET_ID, true); }
 else { document.getElementById('overlay').style.display='flex'; }
 setInterval(()=>{ if(SHEET_ID && DATA) connect(SHEET_ID, true); }, 5*60*1000);
+
+// -------- 새 버전 자동 감지: 파일이 업데이트되면 새로고침 없이 스스로 다시 불러옴 --------
+let __ver = null;
+async function checkNewVersion(){
+  try{
+    if(location.protocol === 'file:') return;
+    const r = await fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'});
+    if(!r.ok) return;
+    const t = await r.text();
+    const sig = t.length + ':' + t.slice(-300);
+    if(__ver === null){ __ver = sig; return; }
+    if(sig !== __ver) location.reload();
+  }catch(e){}
+}
+checkNewVersion();
+setInterval(checkNewVersion, 3*60*1000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) checkNewVersion(); });
 </script>
 </body>
 </html>
