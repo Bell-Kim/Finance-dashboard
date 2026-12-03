@@ -28,9 +28,9 @@
   .status .badge{ font-family:Verdana, sans-serif; font-size:11px; color:var(--amber); border:1px solid rgba(184,121,10,.35); background:var(--amber-dim); padding:4px 10px; border-radius:3px; letter-spacing:.06em; cursor:pointer;}
   .status .ts{ font-size:11px; color:var(--dim); margin-top:6px; font-family:Verdana, sans-serif;}
   #viewTabs{ display:flex; align-items:center; }
-  .year-tabs{ margin-left:auto; display:inline-flex; align-items:center; gap:4px;}
+  .year-tabs{ margin-right:22px; padding-right:22px; border-right:1px solid var(--hair); display:inline-flex; align-items:center; gap:4px;}
   .year-tabs .yl{ font-size:11px; color:var(--dim); margin-right:4px;}
-  .year-tabs button{ font-family:Verdana,sans-serif; font-size:12px; padding:5px 12px; border:1px solid var(--hair); background:var(--panel); color:var(--dim); cursor:pointer;}
+  .year-tabs button{ font-family:Verdana,sans-serif; font-size:14px; padding:7px 18px; border:1px solid var(--hair); background:var(--panel); color:var(--dim); cursor:pointer;}
   .year-tabs button.active{ background:#FBF3E2; border-color:var(--amber); color:var(--amber); font-weight:700;}
   .pre-toggle{ display:inline-flex; align-items:center; gap:4px;}
   .pre-toggle .pt-lbl{ font-size:11px; color:var(--dim); margin-right:2px;}
@@ -139,7 +139,7 @@
   <header>
     <div>
       <div class="brand"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAOQAAAAoCAYAAADufVZCAAAACXBIWXMAAAsSAAALEgHS3X78AAAKGklEQVR4nO1dPXLbShL+pFIu3cB8J6A2XCSiT2C5ahELyhclvBMYPoGhwgEMxQhERRsaSpA+6gbgCZYMN9IG0xBHEKZ7MAAp6BlflYsmMZhpDKb/e0ZHz8/PmDBhwjhwAgCh780AJAC+OPSxBpCkeZnUP4S+FwCIAXxypOs6zcvM8d4PhdD3ljDP+zbNy7ND0jM2hL53DuAvpsmf+tr76DgOfe8MwApuzAgopvsR+l4MAKHvXQL4CXdmBICf1M/vAI7hTg9GxXghCaS/lcA6BnCJYV58RJ/xAH0BwPlA/UyY8GFwDGA2UF81U88H6m/ChN8Ox+9NAIPqvQmYMOHQGDNDrt6bgAkTDo2xMuQ2zcuJISf8djh5bwIMWPbtIPS9BYAFlI88o583UJp3BaBI83Jj0Y9+/yukeVlo7S6hAlEL+qmicZZpXlZdaO9DE2Fl+WwLKHrP8DqIVkDRX7jSTtH7S6LzHLto6Ir6Ns4L3VvTEwhDndNzAMBGEuSURllQ/zPtkr4uTHTpz9FEJc1V47neIM3LYqwMmbncRA8c0T9T5LhO72wpBxgJizcDcGEY7yvU4srwNph1AeAKKiV0m+ZlhAFgkZcDgGsY5pDmKIZa6KY5utDaP0DlmQtL+s6gctpXQt8/Qt97hJr/JhNlsE/DfWm0PTLQFYDPjevPbKKrgHnOtqHvzYS1VIAJeoa+dz1Gk/XR9uXrIA1VAfgGuzTOKdSiqXrkPO+hmEOKLN+EvtfbBCdmLIRmTzBYGLQoKwA3sE91fQHwK/S9hJhNom8FMzM2cQHgL6JLx2C5xdD3zmjuu+TGTXRxltspdqm/NjoC8OtkC2A5RoaMu95AD3sPt3zqKYD7lskfGvO6eMIFxAwZ+Gd8ArBok9Kh72VQi9I153wDoDAxpUafS0HIT83sHAxEUwH3VFyzQCWGYhwTInIn2uiIhbHiNC83Y2PI267akRjp5wBj72VRNBBJWobBErKEDQzMGMFea3GYw8yUkUCfhKzHvSYk6J8XfynLIx+RK9M7RTvjReAF1bou/xsTQz519bO0GtyhkA3YVxtOoQIdnUDardWPJWyhNOMbs5jMyB9dx2QwR/uik57rEaru2YRPQwpEWhuSENoKNAGKrkD7noDXkle6ltTiGhxe+h8LQz5hF53sghiyCXed5uVRmpdHAP4AcMu0b05+FzyCf1E1OpUEkv/DLSwjMxL2UXh902KacZroOs3LRZqXMwAPTLsFfbr62/r8cwJiCxX4mhFNfwr91nSBLBCJwWLt/wn4NfoqZjKGKKvR7+FgIQEfAVzq/ZLJEYW+t4EK/rQhQjdN+UTjVCQNl+C1WdcaXclMNTIjaUeOFkDNU5Lm5VK75xLm+akRQ05J1NDfbUyfbWbvCgDIUoqIngi8hm+NYKd5mTCBtFVjXSTk35sYZ9boO6P2JjP0KvS9BOq5JS0d6F/emyH7pANsTL8o9L223zmmmIe+d9ZBQER1/inNyw0tICktMRQqIe8WCPffpXn5qg31t6LFfM/c25z/LcwL+j70vVsoxl+13MtB0pbG91RrnkZOFAAWtC6W2vytYBZebcIjAPCLoStjrtX43sxdnkBFoSRpaIPHjm1jl/SGhoVw/QKydjDBJr0A4HVxAH1fGYTAPjAPfW/BzCMneNZgTK80L5fERDeGJqeUd6vo+xK8NriBMnWfoBZr1tUq6gqLvPS30PfWkAXXGyslzcuC8pWmNSYFk7ZocSeO6WXeCTdL2GL3cq+ZNncAPpM/UfQcc7BcVQtszUobn3Hf4HxE7jmWFgyRCddnHdrWmEOZoP8NfS/rEXVmoaU8pLz0JyhN5yK8A4d7arQWpJwAQJqXAUXyFg4db6CVQZF9vcFuMVRQNnvvxPgBYbtIxvBM89D3AsMJC9xCLKSOu2h70hicRm3DFYBL0vJDz6WUJuoNihvcoXtK6cl0IobuQ1ZQzNVVYq1aavgq7BhyBmBmWQ3zirl7YI1+27e4iowxIgl9z0bj6RhcM6V5GZHvKUUWdZxC5TalsjNrUPrE1V3pigjdN/kbXYX6TJ0A7sn1b+QXLCioUftfrhUhQ9R+RnXU8DdBXbYVN35fwxwJFM1yl7wgWUhLqEVqWyxgot8VgXD9ARSM63meVB3IS2Afh7nj3LVjYqC+lS5z7HyIAv2PBLmxWAwVc61z8n3kuIPKoXJoK9uqmPaBhf8mCcXW/tO83KR5maV5eY5d7lfytwPhehdIwibRXKxqgLETyAUGgJqDmGtwguEWby1hhjqYaQHezylgtt2vQt9LTH6JtiNh1nJ5k+blmBj6JTUh+Ct12Vag/VbAbLrVpqKp9jUArzXW9aLWtp41UZGvFEEJDI6ePoeiNdHJdyQt5zwY3R9DVmyJ5I7tIw/JhYKHxBL8BBSh7102zQOLguMxRE5f0MgTxuD9lavQ9zLtmTPwptQcKueYYBegqlMF0jvUXQJjvjL0vUqjJ7Ho9xBoE9RcHtUGM+H6Os3LWOpkHwy519xSDZJKksb4Rf5tvXjqBDEnjUfre5LPI/krMShaTu0lAfkJbrWuerrlCWYBl2jliJnDOC7gfGdAMc8LU5J75MyM5CpIPqRVTGQfDFnA/YzXroghR7jmsDdhRBt/BEjAb8C+IMugFiwB1OIb8ozXZoUJl2KYw65y6akvURoK8KmIggJPFZSQDnqOx+WCAVWvaiXo91FcXuyhz1YM5JDriCQb/71B/p60AF6u1/W7A5Lw0GJ6Jehv6kvP1AWZcL3enP4N3TZrvwFpV0kBWc//4AxJgRSbiNNQ4y1hrg7qgg/z5wuIIaStTLHWPsMwc/SAFgFouQOCgzFR7gLyWbldPUMiFq7fdil62Nf2q3hP/baCXuY/4Gb2bAF8/SjMqCEWrr/aDK3NkYuw3EL9DY1Xu2d09GB61613LCiP3bcktEar9iffWNqnGncZaC8MSS/nYFqSxlxR3usadoy5BvAdak8cZ99zQSrTNc58a97D9W/sh+aYe85TvN02tKL9f99h9370ORJNSqLpD9gxQt23tPVOChJyuz0CAJ/Bb3x4hBJUnEYtmj90OZZDaPMKR//+1z9jDLPbA7QJGMBLborbviPhu02Y2ISWLTc1/gfgPx+stnYvCHdHIjYLBCoMUH8c7o6Z1LGBOmrxoPMf7o7OrOmp0O+Yyxg836xJ+HXC3hgSeDl6wvUsl14MOWHCvkDCvgIfDPrssqNpr0d4kMkwZDh7woQxQCqef3DdXniIM3UWmJhywt8EZOZLVp9zxHnvDElO7QLDRbwmTHhPSMGtN8dydMExhit14yKCGzJfv3LtJkwYMyhQyaU51uhZ4HAMVfY0BJNkUgNKL8ygwt3SmAepiZ0woQMkZuuc5mji6Pn5ubaLl3DfAuO0oZgkTr11R6+FfHMa2oQJ743Q9yqYeeRhiG17R8/Pz337mDBhwkD4PwboLiuN3mj+AAAAAElFTkSuQmCC" alt="enkostay" class="logo-img"></div>
-      <h1>재무 현황 대시보드</h1>
+      <h1>재무 현황 대시보드 <span id="yearTitle" style="color:var(--amber);font-weight:700"></span></h1>
       <div class="sub">엔코위더스 · 엔코플렉스 통합 경영 모니터링 · 원본 결산 시트 실시간 연동</div>
     </div>
     <div class="status">
@@ -458,7 +458,8 @@ function renderAll(){
     activeCategory='전체'; searchTerm=''; collapsedGroups={}; showPre=false;
     connect(SHEET_ID, true);
   });
-  viewTabs.appendChild(yb);
+  viewTabs.insertBefore(yb, viewTabs.firstChild);
+  document.getElementById('yearTitle').textContent = '· ' + currentYear + '년';
 
   function entityImpairPct(entKey){
     const e = DATA.entities[entKey];
