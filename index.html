@@ -27,7 +27,7 @@
   .status{ text-align:right; }
   .status .badge{ font-family:Verdana, sans-serif; font-size:11px; color:var(--amber); border:1px solid rgba(184,121,10,.35); background:var(--amber-dim); padding:4px 10px; border-radius:3px; letter-spacing:.06em; cursor:pointer;}
   .status .ts{ font-size:11px; color:var(--dim); margin-top:6px; font-family:Verdana, sans-serif;}
-  .kpis{ display:grid; grid-template-columns:repeat(5,1fr); gap:1px; background:var(--hair); border:1px solid var(--hair); margin-bottom:34px;}
+  .kpis{ display:grid; grid-template-columns:repeat(6,1fr); gap:1px; background:var(--hair); border:1px solid var(--hair); margin-bottom:34px;}
   .kpi{ background:var(--panel); padding:18px 20px; position:relative; overflow:hidden;}
   .kpi::before{ content:""; position:absolute; top:0; left:0; right:0; height:2px; background:var(--amber); opacity:.7;}
   .kpi .lbl{ font-family:Verdana, sans-serif; font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); margin-bottom:12px; display:flex; align-items:center; gap:5px;}
@@ -299,8 +299,17 @@ function mergeCategories(catsA, labelA, catsB, labelB, numMonths){
 const sumArr = (a,b) => a.map((v,i)=> v + (b[i]||0));
 function mergePL(a,b){
   const out = {};
-  ['revenue','cogs','gross','sga','opinc'].forEach(k => out[k] = sumArr(a[k], b[k]));
+  ['revenue','cogs','gross','sga','opinc','sgaPre'].forEach(k => out[k] = sumArr(a[k], b[k]));
+  out.preOk = a.preOk;
   return out;
+}
+
+// -------- 지원금 차감 전 판관비 (엔코위더스 'PL_Enkorwithus(국고보조금 제거)' 탭, 1월=idx5) --------
+function parseSgaPreGrant(rows, numMonths){
+  if(!rows) return null;
+  const r = rows.find(r => r.slice(0,3).some(c => trim(c) === 'Ⅳ. 판매비와 관리비'));
+  if(!r) return null;
+  return Array.from({length:numMonths}, (_,m) => num(r[5+m]));
 }
 
 // -------- Parse BS sheet cash position: 보통예금만 (지금 당장 쓸 수 있는 실제 가용잔액, 정기예·적금 제외) --------
@@ -324,14 +333,19 @@ function parseBSCapital(rows, numMonths){
 }
 
 async function loadData(id){
-  const [plRows, ewRows, epRows, bsEwRows, bsEpRows] = await Promise.all([
+  const [plRows, ewRows, epRows, bsEwRows, bsEpRows, preRows] = await Promise.all([
     fetchTab(id, 'PL_통합'),
     fetchTab(id, '고정판관비_Enkorwithus'), fetchTab(id, '고정판관비_enkoplex'),
-    fetchTab(id, 'BS_Enkorwithus'), fetchTab(id, 'BS_Enkoplex')
+    fetchTab(id, 'BS_Enkorwithus'), fetchTab(id, 'BS_Enkoplex'),
+    fetchTab(id, 'PL_Enkorwithus(국고보조금 제거)').catch(() => null)
   ]);
   const numMonths = detectNumMonths(plRows);
   const ewPL = parsePL(plRows, 0, numMonths);
   const epPL = parsePL(plRows, 1, numMonths);
+  const ewPre = parseSgaPreGrant(preRows, numMonths);
+  ewPL.sgaPre = ewPre || ewPL.sga;       // 탭을 못 읽으면 차감 후 금액으로 대체
+  epPL.sgaPre = epPL.sga;                 // 엔코플렉스는 지원금 차감 없음
+  ewPL.preOk = !!ewPre;
   const ewCats = parseOpex(ewRows, numMonths);
   const epCats = parseOpex(patchEnkoplexJan(epRows), numMonths);
   const ewCash = parseBSCash(bsEwRows, numMonths);
@@ -431,9 +445,17 @@ function renderAll(){
     const cumRevenue = pl.revenue.reduce((a,b)=>a+b,0);
     const cumOpinc = pl.opinc.reduce((a,b)=>a+b,0);
 
+    const sgaNow = last(pl.sga), preNow = last(pl.sgaPre);
+    const cumSga = pl.sga.reduce((a,b)=>a+b,0), cumPre = pl.sgaPre.reduce((a,b)=>a+b,0);
+    const grantNow = preNow - sgaNow, grantCum = cumPre - cumSga;
+    const ML = DATA.months[DATA.months.length-1];
     const kpiDefs = [
       { lbl:'매출액 ('+DATA.months[DATA.months.length-1]+')', val: fmtM(last(pl.revenue))+'<span class="unit">백만원</span>', sub: ((last(pl.revenue)/prev(pl.revenue)-1)*100).toFixed(1)+'% 전월대비', extra: '누계 '+fmtM(cumRevenue)+'백만원', tone: last(pl.revenue)>=prev(pl.revenue)?'down':'up' },
       { lbl:'영업이익(손실) ('+DATA.months[DATA.months.length-1]+')', val: fmtM(last(pl.opinc))+'<span class="unit">백만원</span>', sub: last(pl.opinc)<0 ? '적자 지속' : '흑자 전환', extra: '누계 '+fmtM(cumOpinc)+'백만원', tone: last(pl.opinc)<0?'up':'down' },
+      { lbl:'판관비 ('+ML+')', val: fmtM(preNow)+'<span class="unit">백만원</span>',
+        sub: '지원금 차감 전', extra: '차감 후 '+fmtM(sgaNow)+' · 지원금 '+fmtM(grantNow)+'백만원<br>누계 차감 전 '+fmtM(cumPre)+' / 후 '+fmtM(cumSga)+'백만원', tone:'warn',
+        info: '<b>계산 방식</b><br>큰 숫자는 <b>지원금 차감 전 판관비</b>예요. 정부·지자체 지원금(인건비·수수료·임차료 등)이 입금되면 회계상 해당 비용에서 차감되는데, 그 차감을 되돌린 실제 지출 규모예요.<br><br>차감 후 판관비는 PL_통합의 판매비와 관리비(장부 기준)이고, 지원금 = 차감 전 − 차감 후예요.<br><br>엔코위더스는 시트의 \'PL_Enkorwithus(국고보조금 제거)\' 탭, 엔코플렉스는 지원금 차감이 없어 PL 값을 그대로 써요. 매출원가에 반영된 지원금은 포함하지 않아요.'
+          + (pl.preOk===false ? '<br><br><b>⚠ 국고보조금 제거 탭을 읽지 못해 차감 후 금액으로 대체 표시 중이에요.</b>' : '') },
       { lbl:'현금잔액 ('+DATA.months[DATA.months.length-1]+'말)', val: fmtM(last(cash))+'<span class="unit">백만원</span>', sub: ((last(cash)/prev(cash)-1)*100).toFixed(1)+'% 전월대비', tone: last(cash)>=prev(cash)?'down':'up',
         info: '<b>계산 방식</b><br>보통예금 잔액이에요 (BS_'+(ent.label)+' 기준). 정기예·적금은 만기 전 중도해지 절차가 필요해서 "지금 당장 쓸 수 있는 돈"이 아니라고 보고 제외했어요. 외상매출금, 예치금 등 다른 자산도 포함하지 않아요.' },
       { lbl:'추정 런웨이', val: (runwayMonths?runwayMonths.toFixed(1):'–')+'<span class="unit">개월</span>', sub: '최근 6개월 추세 기준', tone:'warn',
